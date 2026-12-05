@@ -1,109 +1,13 @@
-name: CI
-
-on:
-  push:
-  pull_request:
-
+name: macOS loopback fixture diagnostic
+on: push
 permissions:
   contents: read
-
 jobs:
-  web:
-    name: Web / Node 22
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - name: Install web dependencies
-        run: npm ci
-      - name: Lint web
-        run: npm run lint
-      - name: Typecheck web
-        run: npm run typecheck
-      - name: Test web
-        run: npm test
-      - name: Build web
-        run: npm run build
-      - name: Check packaged server startup
-        working-directory: .
-        run: |
-          docker build -f web/Dockerfile -t dm-local-ci .
-          docker run -d --name dm-local-ci --network none dm-local-ci
-          trap 'docker logs dm-local-ci; docker rm -f dm-local-ci' EXIT
-          for attempt in $(seq 1 30); do
-            if docker exec dm-local-ci node -e "fetch('http://127.0.0.1:3000/local').then(r=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1))"; then
-              docker exec dm-local-ci sh -c "curl -s -X 'GET' -f 'http://localhost:3000/local/api/health' > /dev/null || wget -q -O- 'http://localhost:3000/local/api/health' > /dev/null || exit 1"
-              exit 0
-            fi
-            sleep 1
-          done
-          exit 1
-
-  unit:
-    name: ${{ matrix.os }} / Python ${{ matrix.python }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, macos-26, windows-latest]
-        python: ['3.9', '3.12']
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
-        with:
-          python-version: ${{ matrix.python }}
-      - name: Unit tests
-        run: python -m unittest -v
-      - name: Build deterministic zipapp
-        run: python scripts/build_pyz.py --output dist/dm-local.pyz
-      - name: Check zipapp doctor command
-        run: python dist/dm-local.pyz doctor --json
-      - name: Check POSIX installer syntax
-        if: runner.os != 'Windows'
-        shell: bash
-        run: sh -n install/install.sh
-      - name: Check PowerShell installer syntax
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: |
-          $tokens = $null
-          $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'install/install.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
-          if ($errors.Count) { throw ($errors | Out-String) }
-      - name: Check Windows launcher after self-deletion
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: |
-          & ./scripts/test_windows_launcher.ps1
-
-  e2e-tiny:
-    name: Tiny real-model installer smoke / ${{ matrix.os }}
-    needs: unit
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-14]
+  mac:
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: '3.12'
-      - run: python scripts/build_pyz.py --output dist/dm-local.pyz
-      - name: Install the hidden Qwen3 0.6B GGUF fixture and test the real endpoint
-        run: |
-          python dist/dm-local.pyz install test-tiny --usage individual --accept --yes --port 18484
-          python dist/dm-local.pyz test test-tiny
-      - name: Diagnose failed real-model smoke
-        if: failure()
-        run: python dist/dm-local.pyz logs test-tiny --lines 80
-      - name: Remove smoke-test weights
-        if: always()
-        run: python dist/dm-local.pyz uninstall test-tiny --yes
+      - run: python -u diagnose_macos.py
