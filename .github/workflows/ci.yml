@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # The installer fixtures probe services on the runner's loopback interface.
+  no_proxy: localhost,127.0.0.1,::1
+
 jobs:
   web:
     name: Web / Node 22
