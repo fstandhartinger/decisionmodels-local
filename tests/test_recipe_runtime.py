@@ -28,7 +28,14 @@ from tests.helpers import model_with_variants, variant
 def _http_server_script(check_dependency=False):
     dep = "urllib.request.urlopen(f'http://127.0.0.1:{sys.argv[2]}/health', timeout=3).read()\n" if check_dependency else ""
     return "import sys\nimport urllib.request\n" + dep + """from http.server import BaseHTTPRequestHandler, HTTPServer
-import sys
+from socketserver import TCPServer
+
+class FixtureServer(HTTPServer):
+    def server_bind(self):
+        # The fixture has a fixed loopback address and needs no reverse DNS lookup.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
@@ -36,7 +43,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b'ok')
     def log_message(self, *args):
         pass
-HTTPServer(('127.0.0.1', int(sys.argv[1])), Handler).serve_forever()
+FixtureServer(('127.0.0.1', int(sys.argv[1])), Handler).serve_forever()
 """
 
 
