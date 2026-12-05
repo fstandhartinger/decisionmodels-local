@@ -3,11 +3,11 @@ import base64
 import json
 import threading
 import unittest
-from http.server import ThreadingHTTPServer
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from dmlocal.gateway import Gateway, make_handler, normalize_jev, validate_request
+from dmlocal.gateway import Gateway, GatewayHTTPServer, make_handler, normalize_jev, validate_request
 
 CHOICE = {"model": "fixture", "state": "Mia owns a red bicycle.", "questions": {"color": {
     "type": "choice", "instructions": "What color is the bicycle?", "criteria": {"red": None, "blue": None}}}}
@@ -23,6 +23,14 @@ class FakeResponse:
 
 
 class GatewayTests(unittest.TestCase):
+    def test_gateway_binds_without_reverse_dns(self):
+        gateway = Gateway("http://127.0.0.1:9", "proxy_jev")
+        with patch("socket.getfqdn", side_effect=AssertionError("unexpected reverse DNS")):
+            with GatewayHTTPServer(("127.0.0.1", 0), make_handler(gateway)) as server:
+                self.assertEqual(server.server_name, "127.0.0.1")
+                self.assertEqual(server.server_port, server.server_address[1])
+                self.assertGreater(server.server_port, 0)
+
     def test_request_schema_and_duplicate_key_rejection(self):
         qname, question = validate_request(CHOICE)
         self.assertEqual(qname, "color")
@@ -127,7 +135,7 @@ class GatewayTests(unittest.TestCase):
                 "probabilities": {"red": 1.0, "blue": 0.0}}}, "usage": {"input_tokens": 2, "output_tokens": 0}})
         self.gateway = Gateway("http://127.0.0.1:9", "proxy_jev", model_card={"slug": "fixture", "name": "Fixture",
             "modalities": ["text"], "question_types": {"choice": "native"}}, api_key="topsecret", opener=opener)
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.gateway))
+        self.server = GatewayHTTPServer(("127.0.0.1", 0), make_handler(self.gateway))
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.base = f"http://127.0.0.1:{self.server.server_port}"

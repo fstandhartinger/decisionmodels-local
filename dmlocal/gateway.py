@@ -10,6 +10,7 @@ import urllib.error
 import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 
 MAX_BODY = 6 * 1024 * 1024
 MAX_STATE = 16 * 1024
@@ -493,8 +494,15 @@ def make_handler(gateway):
     return Handler
 
 
+class GatewayHTTPServer(ThreadingHTTPServer):
+    def server_bind(self):
+        # The gateway listens on an IP address. Reverse DNS can block startup.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address
+
+
 def serve(host, port, gateway):
-    server = ThreadingHTTPServer((host, port), make_handler(gateway))
+    server = GatewayHTTPServer((host, port), make_handler(gateway))
     server.daemon_threads = True
     try: server.serve_forever(poll_interval=0.25)
     finally: server.server_close()
