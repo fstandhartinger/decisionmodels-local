@@ -45,7 +45,12 @@ export function createMailer() {
 export async function sendPlainEmail({ to, subject, text, replyTo }) {
   const transporter = createMailer();
   if (!transporter) return false;
-  await transporter.sendMail({ from: process.env.MAIL_FROM, to, subject, text, ...(replyTo ? { replyTo } : {}) });
+  const from = process.env.MAIL_FROM.trim();
+  const address = from.toLowerCase();
+  if (address !== "local@mail.decisionmodels.io" && address !== "decision models <local@mail.decisionmodels.io>") {
+    throw new Error("MAIL_FROM must be local@mail.decisionmodels.io, optionally with the Decision Models display name.");
+  }
+  await transporter.sendMail({ from, to, subject, text, ...(replyTo ? { replyTo } : {}) });
   return true;
 }
 
