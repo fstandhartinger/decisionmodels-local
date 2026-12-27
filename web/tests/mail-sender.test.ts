@@ -51,4 +51,15 @@ describe("Decision Models Local sender", () => {
     await expect(sendPlainEmail(message)).resolves.toBe(false);
     expect(nodemailer.createTransport).not.toHaveBeenCalled();
   });
+
+  it("requires STARTTLS when configured for port 587", async () => {
+    vi.stubEnv("MAIL_FROM", "local@mail.decisionmodels.io");
+    vi.stubEnv("SMTP_PORT", "587");
+    vi.stubEnv("SMTP_REQUIRE_TLS", "true");
+
+    await expect(sendPlainEmail(message)).resolves.toBe(true);
+    expect(nodemailer.createTransport).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ port: 587, secure: false, requireTLS: true }),
+    );
+  });
 });

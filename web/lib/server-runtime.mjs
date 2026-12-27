@@ -39,7 +39,13 @@ export function createMailer() {
   const pass = process.env.SMTP_PASS;
   if (!host || !user || !pass || !process.env.MAIL_FROM) return null;
   const port = Number(process.env.SMTP_PORT || 587);
-  return nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass } });
+  return nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    requireTLS: process.env.SMTP_REQUIRE_TLS === "true",
+    auth: { user, pass },
+  });
 }
 
 export async function sendPlainEmail({ to, subject, text, replyTo }) {
