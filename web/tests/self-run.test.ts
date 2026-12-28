@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import Page from "../app/models/[slug]/local/page";
 import CloudPage from "../app/local/cloud/page";
-import { licenceCopy, localRequestCurl, publicRepoId, selfRunModels } from "../lib/self-run";
+import { licenceCopy, localRequestCurl, parseSelfRunFeed, publicRepoId, refreshSelfRunModels, selfRunModels } from "../lib/self-run";
 import { cloudInstanceFor, cloudServeCommand } from "../lib/cloud-instances";
 import { getModel, isInstallerSupported } from "../lib/catalog";
 
@@ -158,5 +158,29 @@ describe("self-service guides", () => {
     expect(html).toContain("The dm-local installer does not cover this model yet. The licence is only needed if you use the installer.");
     expect(html).toContain('href="/local/licence"');
     expect(await render("h2o-lightning-4b")).toContain("Buy company licence");
+  });
+});
+
+describe("live facts from the model hub", () => {
+  const padding = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`filler-${i}`, { name: `Filler ${i}` }]));
+  const feed = { schema: "dmh-self-run/1", models: { ...padding, "new-model-4b": { name: "New Model 4B", hf_repo: "author/new-model-4b", revision: "a".repeat(40), licence: "Apache-2.0", vram_gb: 14, command: null, missing: null, author_command: "uv run serve.py --profile decisive", author_label: "with the author's server", author_note: "Needs uv." } } };
+  const reply = (body: unknown, status = 200) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+  const start = Date.now() + 3_600_000;
+  it("keeps the bundled facts when the feed fails or has the wrong shape", async () => {
+    const before = Object.keys(selfRunModels()).length;
+    await refreshSelfRunModels(reply({}, 503), start);
+    await refreshSelfRunModels(reply({ schema: "other", models: {} }), start + 600_000);
+    expect(Object.keys(selfRunModels())).toHaveLength(before);
+    expect(() => parseSelfRunFeed({ schema: "dmh-self-run/1", models: {} })).toThrow();
+  });
+  it("shows a model that only the feed knows, with its own command", async () => {
+    await refreshSelfRunModels(reply(feed), start + 1_200_000);
+    const html = await render("new-model-4b");
+    expect(html).toContain("Run New Model 4B yourself");
+    expect(html).toContain("uv run serve.py --profile decisive");
+    expect(html).toContain("Needs uv.");
+    expect(html).not.toContain("Unverified model reference");
+    expect(html).not.toContain("pip install vllm");
+    expect(selfRunModels().clef).toBeDefined();
   });
 });

@@ -1,27 +1,26 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { selfRunModel, selfRunModels } from "@/lib/self-run";
+import { refreshSelfRunModels, selfRunModel } from "@/lib/self-run";
 import { SelfRunGuide } from "@/components/self-run-guide";
 import { localRequestModels } from "@/lib/local-request-models";
 import { isRequestedModelSlug } from "@/lib/contact-validation";
 import { CopyCommand } from "@/components/copy-command";
 import { CloudGuide, HardwareCard, LicenceBox, SovereigntyBox } from "@/components/local-sections";
 import { QuickStart } from "@/components/quick-start";
-import { getModel, hasAnyExecutableInstallRecipe, installRecipeStatus, displayCopy, isInstallerSupported, loadCatalog, sanitizePublicText, type Model, type ModelVariant } from "@/lib/catalog";
+import { getModel, hasAnyExecutableInstallRecipe, installRecipeStatus, displayCopy, isInstallerSupported, sanitizePublicText, type Model, type ModelVariant } from "@/lib/catalog";
 import { decisionIndexText, loadDecisionIndex } from "@/lib/decision-index";
-import { getHardware, loadHardwareAll, type HardwareEntry } from "@/lib/hardware-all";
+import { getHardware, type HardwareEntry } from "@/lib/hardware-all";
 import { cloudOptionsFor, cloudRequirement, dateText, hourlyMoney, loadHardwarePrices, money, publicCloudInstanceName, publicCloudProviderName, sourcePublisher, sourceUrl, suggestedDeviceFor } from "@/lib/hardware-data";
+
+// Facts change with every benchmark release, so the page is rendered per request instead of at build time.
+export const dynamic = "force-dynamic";
 
 type PageProps = { params: Promise<{ slug: string }> };
 
-export function generateStaticParams() {
-  const slugs = new Set([...loadCatalog().map((model) => model.slug), ...loadHardwareAll().map((entry) => entry.slug), ...Object.keys(localRequestModels()), ...Object.keys(selfRunModels())]);
-  return [...slugs].sort().map((slug) => ({ slug }));
-}
-
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
+  await refreshSelfRunModels();
   const model = getModel(slug);
   const hardware = getHardware(slug);
   if (!model || (model.installer_policy?.status !== "excluded" && !isInstallerSupported(model))) {
@@ -156,6 +155,7 @@ function hardwareFromCatalog(model: Model): HardwareEntry {
 
 export default async function ModelLocalPage({ params }: PageProps) {
   const { slug } = await params;
+  await refreshSelfRunModels();
   const model = getModel(slug);
   const hardware = getHardware(slug);
   if (!isRequestedModelSlug(slug)) notFound();

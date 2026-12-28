@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cloudInstanceFor, cloudServeCommand, cloudInstances } from "@/lib/cloud-instances";
 import { CopyCommand } from "@/components/copy-command";
-import { selfRunModel } from "@/lib/self-run";
+import { refreshSelfRunModels, selfRunModel } from "@/lib/self-run";
 import { getModel, installRecipeStatus } from "@/lib/catalog";
 import { getHardware } from "@/lib/hardware-all";
 import { POSIX_INSTALL_COMMAND } from "@/lib/install-commands";
@@ -87,6 +87,7 @@ function Command({ value }: { value: string }) {
 
 export default async function CloudPage({ searchParams }: { searchParams?: Promise<{ model?: string | string[] }> }) {
   const query = await searchParams;
+  if (query?.model) await refreshSelfRunModels();
   const slug = typeof query?.model === "string" ? query.model : undefined;
   const facts = slug ? selfRunModel(slug) : undefined;
   const model = slug ? getModel(slug) : undefined;
@@ -98,7 +99,7 @@ export default async function CloudPage({ searchParams }: { searchParams?: Promi
   const name = facts?.name ?? model?.name ?? slug;
 
   return <div className="cloud-quick-guide">
-    <section className="section-wrap hero"><p className="eyebrow"><Link href="/local">Run locally</Link> / Your cloud account</p><h1>Run models in your cloud account</h1><p className="lede space-top-sm">Create a GPU VM, connect over SSH, run your model, then delete the machine.</p><p>Commands have not been run by us end-to-end. You need a cloud account, billing, its CLI and GPU quota in your chosen region. GPU quota requests and capacity checks may be needed before launch. You pay the provider directly.</p>{slug && <div className="callout space-top"><strong>{name}</strong><p>GPU memory needed: {memory ? `${memory} GB` : "unknown; confirm sizing before renting"}. {authorServer ? "Memory follows the recipe’s recorded runtime requirements; see the model setup page for verification status." : facts?.command ? "Estimates use the served precision and 8k context." : facts?.missing ?? "A stock vLLM command has not been verified for this model."}</p><Link href={`/models/${encodeURIComponent(slug)}/local`}>Model setup and licence →</Link></div>}<nav className="hero-actions">{providers.map((p) => <a className="button button-secondary" href={`#${p.id}`} key={p.id}>{p.name}</a>)}</nav></section>
+    <section className="section-wrap hero"><p className="eyebrow"><Link href="/local">Run locally</Link> / Your cloud account</p><h1>Run models in your cloud account</h1><p className="lede space-top-sm">Create a GPU VM, connect over SSH, run your model, then delete the machine.</p><p>Commands have not been run by us end-to-end. You need a cloud account, billing, its CLI and GPU quota in your chosen region. GPU quota requests and capacity checks may be needed before launch. You pay the provider directly.</p>{slug && <div className="callout space-top"><strong>{name}</strong><p>GPU memory needed: {memory ? `${memory} GB` : "unknown; confirm sizing before renting"}. {authorServer ? "Memory follows the recipe’s recorded runtime requirements; see the model setup page for verification status." : facts?.author_command ? "This model starts with its own command; see its local setup page." : facts?.command ? "Estimates use the served precision and 8k context." : facts?.missing ?? "A stock vLLM command has not been verified for this model."}</p><Link href={`/models/${encodeURIComponent(slug)}/local`}>Model setup and licence →</Link></div>}<nav className="hero-actions">{providers.map((p) => <a className="button button-secondary" href={`#${p.id}`} key={p.id}>{p.name}</a>)}</nav></section>
     {providers.map((provider) => {
       const instance = cloudInstanceFor(provider.id, memory);
       const serve = cloudServeCommand(authorServer ? null : facts?.command, instance);
@@ -116,7 +117,7 @@ export default async function CloudPage({ searchParams }: { searchParams?: Promi
       <h3 className="space-top">2. Install and run inside the SSH session</h3><p>Check the driver with <code>nvidia-smi</code>. Cloud GPU images can ship an older driver: recipes using CUDA 13 need an R580 or newer compatible NVIDIA driver. Check the <a href="https://docs.nvidia.com/deploy/cuda-compatibility/minor-version-compatibility.html">NVIDIA driver requirements</a> and your provider’s image instructions before installing. The CUDA version shown by <code>nvidia-smi</code> is the driver’s supported version.</p><p>For a model with a supported installer recipe, plan checks hardware fit; verify the driver separately, then install:</p><Command value={`${POSIX_INSTALL_COMMAND}\n# Replace MODEL_SLUG with a supported model from /local.\ndm-local plan MODEL_SLUG\ndm-local install MODEL_SLUG`} />
       {!authorServer && <><p>For public weights without an installer recipe, copy the pinned vLLM command from that model’s local page after installing vLLM in a virtual environment:</p><Command value={"python3 -m venv .venv\n. .venv/bin/activate\npython -m pip install vllm"} /></>}
       {serve && <><p>Run this pinned command for {name} on the selected {instance?.name}:</p><Command value={serve} /></>}
-      {slug && !serve && <p>{authorServer ? "This model needs the author’s serving runtime for typed decisions. Follow its local setup page and model card; a stock vLLM command is not offered." : facts?.missing ?? "No verified vLLM command and fitting instance are available together; follow the model card before renting."}</p>}
+      {slug && !serve && <p>{facts?.author_command ? "This model has its own tested start command. Copy it from its local setup page and check the memory note there." : authorServer ? "This model needs the author’s serving runtime for typed decisions. Follow its local setup page and model card; a stock vLLM command is not offered." : facts?.missing ?? "No verified vLLM command and fitting instance are available together; follow the model card before renting."}</p>}
       <p>{!authorServer && <>Run the model page’s <code>vllm serve</code> command here. Keep <code>--host 127.0.0.1 --port 8000</code>. </>}Do not open ports 8000 or 8484 to the internet. Review any custom model code before running it.</p>
       <h3 className="space-top">3. Reach localhost through a tunnel</h3><p>In a second terminal on your computer (keep the model running):</p><Command value={provider.tunnel} /><p>Then connect to <code>http://127.0.0.1:8000</code>. For the installer endpoint, replace both occurrences of 8000 with 8484.</p>
       <h3 className="space-top">4. Delete the resources</h3><p>Exit SSH, then run the following on your computer. Check the provider console for remaining disks or addresses; stopped VMs can still incur storage charges.</p><Command value={provider.cleanup} />

@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import Page, { generateMetadata, generateStaticParams } from "../app/models/[slug]/local/page";
+import Page, { generateMetadata } from "../app/models/[slug]/local/page";
+import { localGuideSlugs } from "../lib/local-guide-slugs";
 import { localRequestModels } from "../lib/local-request-models";
 
 const props = (slug: string) => ({ params: Promise.resolve({ slug }) });
@@ -8,7 +9,7 @@ describe("local setup request fallback", () => {
   it("covers all current hub model names without adding installer support", async () => {
     const names = localRequestModels();
     expect(Object.keys(names)).toHaveLength(293);
-    const slugs = new Set(generateStaticParams().map((item) => item.slug));
+    const slugs = new Set(localGuideSlugs());
     for (const slug of Object.keys(names)) expect(slugs.has(slug)).toBe(true);
     for (const slug of ["h2o-lightning-31b", "clef", "dopest-1.0-31b", "jeff-1-1-medium", "arcbright-elf-1-31b", "sieve-31b-v2", "metask-jev-rain-31b-trained-v3"]) {
       const html = renderToStaticMarkup(await Page(props(slug)));

@@ -9,7 +9,8 @@ import { getModel } from "@/lib/catalog";
 export function SelfRunGuide({ slug, name, known, hw, recipePending = false }: { slug: string; name: string; known: boolean; hw?: HardwareEntry; recipePending?: boolean }) {
   const facts = selfRunModel(slug);
   const authorServer = getModel(slug)?.readout?.type === "author_server";
-  const command = authorServer ? null : facts?.command;
+  const authorCommand = facts?.author_command;
+  const command = authorServer || authorCommand ? null : facts?.command;
   const repo = facts?.hf_repo ?? hw?.hf_repo;
   const url = repo ? `https://huggingface.co/${repo}` : undefined;
   const memory = authorServer ? hw?.min?.vram_gb ?? facts?.vram_gb : facts?.vram_gb; // Never size using a smaller hypothetical quantisation.
@@ -34,7 +35,9 @@ export function SelfRunGuide({ slug, name, known, hw, recipePending = false }: {
     </section>
     <section className="section-wrap section" id="run-weights"><div className="panel">
       <p className="section-kicker">Your machine</p><h2>Serve the weights</h2>
-      {command ? <><p>Use Linux with an NVIDIA GPU and a compatible CUDA driver. These commands have not been run by us end-to-end. Check the model card for runtime versions and any custom readout code.</p>
+      {authorCommand ? <><p>This command starts the model {facts?.author_label ?? "with its own runtime"}. We have run it.</p>
+        <pre className="code-block">{authorCommand}</pre><CopyCommand value={authorCommand} />
+        {facts?.author_note && <p className="fine-print">{facts.author_note}</p>}</> : command ? <><p>Use Linux with an NVIDIA GPU and a compatible CUDA driver. These commands have not been run by us end-to-end. Check the model card for runtime versions and any custom readout code.</p>
         <pre className="code-block">{`python3 -m venv .venv\n. .venv/bin/activate\npython -m pip install vllm\n${command}`}</pre><CopyCommand value={`python3 -m venv .venv\n. .venv/bin/activate\npython -m pip install vllm\n${command}`} />
         <p className="fine-print">The server listens on localhost port 8000. This is the stock vLLM API; a Jev-compatible endpoint may need the model author’s readout code. No runtime compatibility or performance test is implied.</p>
         {repo && <><h3 className="space-top">Send a request to your local server</h3><p>With the server running, this OpenAI-compatible chat completion request goes to localhost:8000. We have not tested this request.</p>

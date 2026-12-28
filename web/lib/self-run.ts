@@ -6,10 +6,43 @@ export type SelfRunModel = {
   name?: string; hf_repo?: string | null; revision?: string | null; params?: string | null; vram_gb?: number | null;
   precision?: string | null; licence?: string | null; gated?: boolean; adapter_base?: string | null;
   runtime?: string; command?: string | null; missing?: string | null;
+  /** Tested command for a runtime other than stock vLLM, e.g. the author's own server. */
+  author_command?: string | null; author_label?: string | null; author_note?: string | null;
 };
+
+/** Current facts from the model hub, which syncs with every JevBench release. The bundled file is only the fallback. */
+const FEED_URL = process.env.SELF_RUN_FEED_URL ?? "https://decisionmodels.io/models/self-run.json";
+const FRESH_MS = 30 * 60_000;
+const RETRY_MS = 2 * 60_000;
+let live: Record<string, SelfRunModel> | null = null;
+let nextTry = 0;
+let pending: Promise<void> | null = null;
+
+export function parseSelfRunFeed(data: unknown): Record<string, SelfRunModel> {
+  const feed = data as { schema?: string; models?: Record<string, SelfRunModel> } | null;
+  if (feed?.schema !== "dmh-self-run/1" || !feed.models || typeof feed.models !== "object" || Object.keys(feed.models).length < 100) throw new Error("Unexpected self-run feed");
+  return feed.models;
+}
+
+/** Call once per request before reading facts. A failed refresh keeps the last good data. */
+export async function refreshSelfRunModels(fetcher: typeof fetch = fetch, now = Date.now()): Promise<void> {
+  if (now < nextTry || (!FEED_URL && fetcher === fetch)) return;   // an empty URL turns the feed off (tests)
+  pending ??= (async () => {
+    try {
+      const response = await fetcher(FEED_URL, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      live = parseSelfRunFeed(await response.json());
+      nextTry = now + FRESH_MS;
+    } catch (error) {
+      nextTry = now + RETRY_MS;
+      console.warn("self-run feed refresh failed:", error instanceof Error ? error.message : error);
+    } finally { pending = null; }
+  })();
+  await pending;
+}
 export function selfRunModels(): Record<string, SelfRunModel> {
   const data = JSON.parse(fs.readFileSync(path.join(catalogRoot(), "self-run-models.json"), "utf8"));
-  return data.models;
+  return live ? { ...data.models, ...live } : data.models;
 }
 export function licenceCopy(licence?: string | null) {
   if (/cc-by-nc|non[ -]?commercial|research (?:use )?only|exaone ai model license/i.test(licence ?? "")) return "Non-commercial: research and personal use only.";
