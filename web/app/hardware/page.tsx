@@ -5,7 +5,7 @@ import { ContactForm } from "@/components/contact-form";
 import { isRequestedModelSlug } from "@/lib/contact-validation";
 import { localRequestModels } from "@/lib/local-request-models";
 import { loadCatalog } from "@/lib/catalog";
-import { selfRunModel } from "@/lib/self-run";
+import { refreshSelfRunModels, selfRunModel } from "@/lib/self-run";
 import { GPU_MEMORY_UTILISATION } from "@/lib/cloud-instances";
 import { cloudRequirement, dateText, hourlyMoney, loadHardwarePrices, publicCloudGpuName, publicCloudInstanceName, publicCloudProviderName, sourceUrl, cheapestCloudOptionFor } from "@/lib/hardware-data";
 import { MODEL_COLUMNS, SOURCES, TIERS, deviceMemoryGb, type Fit, type TierDevice } from "@/lib/hardware-tiers";
@@ -66,6 +66,7 @@ function DeviceCard({ device, selectedModel, deviceClass, neededGb }: { device: 
 export default async function HardwarePage({ searchParams }: HardwareProps) {
   const { model: requestedSlug, device: requestedDevice, requested } = await searchParams;
   const selectedSlug = isRequestedModelSlug(requestedSlug) ? requestedSlug : undefined;
+  if (selectedSlug) await refreshSelfRunModels();
   const models = loadCatalog();
   const selectedModel = selectedSlug ? models.find((item) => item.slug === selectedSlug) : undefined;
   const publicFacts = selectedSlug && !selectedModel ? selfRunModel(selectedSlug) : undefined;
@@ -77,7 +78,7 @@ export default async function HardwarePage({ searchParams }: HardwareProps) {
   const selectedHardware = allDevices.find(({ device }) => device.id === requestedDevice)?.device.id;
 
   return <>
-    {requested === "1" && selectedSlug && <section className="section-wrap page-top"><div className="callout" role="status"><h2>Request received — {selectedModel?.name ?? localRequestModels()[selectedSlug] ?? selectedSlug} on pre-installed hardware.</h2><p>If you just sent a request for {selectedModel?.name ?? localRequestModels()[selectedSlug] ?? selectedSlug}, we have it and will answer by email. These options are being introduced, so requests are answered by hand for now.</p></div></section>}
+    {requested === "1" && selectedSlug && <section className="section-wrap page-top"><div className="callout" role="status"><h2>Request received — {selectedModel?.name ?? selfRunModel(selectedSlug)?.name ?? localRequestModels()[selectedSlug] ?? selectedSlug} on pre-installed hardware.</h2><p>If you just sent a request for {selectedModel?.name ?? selfRunModel(selectedSlug)?.name ?? localRequestModels()[selectedSlug] ?? selectedSlug}, we have it and will answer by email. These options are being introduced, so requests are answered by hand for now.</p></div></section>}
     <section className="section-wrap hero">
       <div className="hero-grid"><div><p className="eyebrow">Pre-installed hardware · Coming soon</p><h1>Run decision models on your own hardware.</h1><p className="lede">From a small edge board to a rack of GPUs: see which models fit, how many decisions per second to expect, and what each machine costs. We are preparing a pilot program for pre-installed machines. Register interest in a device below; we will confirm feasibility and availability before offering a quote. You can already use your own device with our installer.</p><div className="hero-actions"><a className="button button-primary" href="#tiers">Compare devices</a><a className="button button-secondary" href="#request">Become a pilot customer</a></div></div>
         <aside className="hero-note"><strong>Speeds marked “measured” come from our own runs.</strong><span>Everything else is labelled as an estimate. A decision is one question answered with a probability for each option.</span></aside></div>

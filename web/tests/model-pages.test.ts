@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import ModelLocalPage, { generateStaticParams } from "../app/models/[slug]/local/page";
+import ModelLocalPage from "../app/models/[slug]/local/page";
+import { localGuideSlugs } from "../lib/local-guide-slugs";
 import { loadHardwareAll } from "../lib/hardware-all";
 import { isInstallerSupported, loadCatalog } from "../lib/catalog";
 
@@ -10,7 +11,7 @@ async function render(slug: string) {
 
 describe("model local pages", () => {
   const hardware = loadHardwareAll();
-  const slugs = generateStaticParams().map((item) => item.slug);
+  const slugs = localGuideSlugs();
 
   it("builds a page for every hardware slug and every catalogue model", () => {
     expect(hardware.length).toBeGreaterThan(0);
