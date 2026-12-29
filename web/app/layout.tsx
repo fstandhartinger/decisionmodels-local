@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Run locally — Decision Models",
     description: "Hardware guidance and a Jev-compatible local model installer.",
-    images: ["/local/static/brand/og.png"],
+    images: ["/local/static/brand/og-eu.png"],
     type: "website"
   },
   icons: { icon: "/local/static/brand/dm-glyph-mono-ink.svg" }
