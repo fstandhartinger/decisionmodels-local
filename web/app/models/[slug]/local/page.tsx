@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title: excluded ? "Model not offered" : hasRecipe ? `${model.name} local setup` : `${model.name} setup in preparation`,
     description: excluded ? "This model is not offered in the installer while its licensing review is pending." : hasRecipe ? `Hardware requirements, licence details, and local setup for ${model.name}.` : `An executable local install recipe for ${model.name} is in preparation.`,
     ...(excluded ? { robots: { index: false, follow: false } } : {}),
-    openGraph: { images: ["/local/static/brand/og.png"] },
+    openGraph: { images: ["/local/static/brand/og-eu.png"] },
     alternates: { canonical: `/models/${model.slug}/local` }
   } : { title: "Model not found" };
 }
