@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import Page from "../app/models/[slug]/local/page";
 import CloudPage from "../app/local/cloud/page";
-import { licenceCopy, localRequestCurl, parseSelfRunFeed, publicRepoId, refreshSelfRunModels, selfRunModels } from "../lib/self-run";
+import { licenceCopy, weightsUrl, localRequestCurl, parseSelfRunFeed, publicRepoId, refreshSelfRunModels, selfRunModels } from "../lib/self-run";
 import { cloudInstanceFor, cloudServeCommand } from "../lib/cloud-instances";
 import { getModel, isInstallerSupported } from "../lib/catalog";
 
@@ -130,6 +130,15 @@ describe("self-service guides", () => {
     expect(licenceCopy("MIT")).toContain("Commercial use OK");
     expect(licenceCopy("MIT (code); weights restricted")).toContain("Licence unclear");
     expect(licenceCopy(null)).toContain("Licence unclear");
+  });
+  it("limits a licence that holds for the evaluated revision only, and links that revision", () => {
+    const label = "Apache-2.0 at the evaluated revision 3127381c; the repository changed to MITNC-1.0 on 20 Dec 2026";
+    const revision = "3127381cbc6299d4079c7cd786d2af12ecf477a1";
+    expect(licenceCopy(label)).toBe("Commercial use OK for revision 3127381c only: later versions of this repository have another licence.");
+    expect(licenceCopy(label.replace("Apache-2.0", "Custom"))).toContain("Licence unclear");
+    expect(weightsUrl("a/b", revision, label)).toBe(`https://huggingface.co/a/b/tree/${revision}`);
+    expect(weightsUrl("a/b", "6695d55f", label)).toBe("https://huggingface.co/a/b");
+    expect(weightsUrl("a/b", revision, "Apache-2.0")).toBe("https://huggingface.co/a/b");
   });
   it("never shows internal paths: maps cache paths to repo ids and hides everything else", () => {
     expect(publicRepoId("/workspace/hf/hub/models--Qwen--Qwen3.5-9B/snapshots/c2022abc")).toBe("Qwen/Qwen3.5-9B");
