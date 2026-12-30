@@ -44,10 +44,20 @@ export function selfRunModels(): Record<string, SelfRunModel> {
   const data = JSON.parse(fs.readFileSync(path.join(catalogRoot(), "self-run-models.json"), "utf8"));
   return live ? { ...data.models, ...live } : data.models;
 }
+/** "Apache-2.0 at the evaluated revision 3127381c; the repository changed to ..." */
+const EVALUATED_REVISION = /^([^;,(]+?) at the evaluated revision ([0-9a-f]{7,40})\b/i;
+/** Repository link; the pinned revision when the licence holds for that revision only. */
+export function weightsUrl(repo?: string | null, revision?: string | null, licence?: string | null): string | undefined {
+  if (!repo) return undefined;
+  const sha = EVALUATED_REVISION.exec((licence ?? "").trim())?.[2];
+  return `https://huggingface.co/${repo}${sha && revision?.startsWith(sha) ? `/tree/${revision}` : ""}`;
+}
 export function licenceCopy(licence?: string | null) {
   if (/cc-by-nc|non[ -]?commercial|research (?:use )?only|exaone ai model license/i.test(licence ?? "")) return "Non-commercial: research and personal use only.";
   // Only whole permissive identifiers grant a clear label. Mixed code/weights terms need review.
   if (/^(?:apache[- ]?(?:license[- ]?)?2(?:\.0)?|mit(?: license)?|bsd[- ]?[23][- ]clause)$/i.test((licence ?? "").trim())) return "Commercial use OK under the listed model licence.";
+  const bound = EVALUATED_REVISION.exec((licence ?? "").trim());
+  if (bound && licenceCopy(bound[1]).startsWith("Commercial use OK")) return `Commercial use OK for revision ${bound[2].slice(0, 8)} only: later versions of this repository have another licence.`;
   return "Licence unclear: check the model card before commercial use.";
 }
 
